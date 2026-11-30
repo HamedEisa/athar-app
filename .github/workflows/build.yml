@@ -2,7 +2,7 @@ name: build-apk
 on:
   workflow_dispatch:
   push:
-    paths: ['*athar.zip']
+    paths: ['*athar.zip', 'mobile/trigger.txt']
 permissions:
   contents: write
 jobs:
