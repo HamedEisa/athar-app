@@ -5,6 +5,7 @@ import '../../core/strings.dart';
 import '../requests/requests_screen.dart';
 import '../admin/admin_screen.dart';
 import 'item_form.dart';
+import '../auth/profile_screen.dart';
 import 'item_detail.dart';
 
 class HomeScreen extends StatefulWidget { const HomeScreen({super.key}); @override State<HomeScreen> createState() => _H(); }
@@ -17,7 +18,7 @@ class _H extends State<HomeScreen> {
   }
   @override
   Widget build(BuildContext context) {
-    final pages = [const Browse(), const RequestsScreen(), const NotificationsScreen(), if (isAdmin) const AdminScreen()];
+    final pages = [const Browse(), const RequestsScreen(), const NotificationsScreen(), const ProfileScreen(), if (isAdmin) const AdminScreen()];
     return Scaffold(
       appBar: AppBar(title: const Text(appName), actions: [IconButton(icon: const Icon(Icons.logout), tooltip: 'خروج', onPressed: () => Supabase.instance.client.auth.signOut())]),
       body: pages[tab.clamp(0, pages.length - 1)],
@@ -28,6 +29,7 @@ class _H extends State<HomeScreen> {
         const NavigationDestination(icon: Icon(Icons.home), label: 'الرئيسية'),
         const NavigationDestination(icon: Icon(Icons.swap_horiz), label: 'طلباتي'),
         const NavigationDestination(icon: Icon(Icons.notifications), label: 'الإشعارات'),
+        const NavigationDestination(icon: Icon(Icons.person), label: 'حسابي'),
         if (isAdmin) const NavigationDestination(icon: Icon(Icons.admin_panel_settings), label: 'الإدارة'),
       ]));
   }
