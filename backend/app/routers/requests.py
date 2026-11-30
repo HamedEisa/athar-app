@@ -1,0 +1,124 @@
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from ..db import get_db
+from ..security import current_user, rate_limit
+from ..models import *
+from ..schemas import *
+from ..common import notify, audit, party_view, reveal_ok
+
+router = APIRouter()
+
+def _req(db, rid, u, lock=False):
+    r = db.get(ItemRequest, rid, with_for_update=lock)
+    if not r: raise HTTPException(404)
+    item = db.get(Item, r.item_id, with_for_update=lock)
+    if u.id not in (r.requester_id, item.owner_id): raise HTTPException(404)  # no existence leak
+    return r, item
+
+def _view(db, r, item, u):
+    return {"id": r.id, "item_id": r.item_id, "item_title": item.title, "status": r.status, "message": r.message,
+            "role": "owner" if u.id == item.owner_id else "requester",
+            "other": party_view(db, r, u), "identity_revealed": reveal_ok(r),
+            "my_start": r.owner_start if u.id == item.owner_id else r.requester_start,
+            "my_done": r.owner_done if u.id == item.owner_id else r.requester_done,
+            "cancel_reason": r.cancel_reason, "created_at": r.created_at.isoformat()}
+
+@router.post("/items/{item_id}/requests", status_code=201)
+def request_item(item_id: str, body: RequestIn, u: Profile = Depends(current_user), db: Session = Depends(get_db), _=Depends(rate_limit)):
+    item = db.get(Item, item_id)
+    if not item or item.status != "available": raise HTTPException(404, "item not available")
+    if item.owner_id == u.id: raise HTTPException(409, "cannot request your own item")
+    dup = db.scalar(select(ItemRequest).where(ItemRequest.item_id == item_id, ItemRequest.requester_id == u.id))
+    if dup: raise HTTPException(409, "already requested")
+    r = ItemRequest(item_id=item_id, requester_id=u.id, message=body.message)
+    db.add(r); db.flush()
+    notify(db, item.owner_id, "request.new", f"طلب جديد على: {item.title}", r.id)
+    db.commit(); return _view(db, r, item, u)
+
+@router.get("/items/{item_id}/requests")
+def item_requests(item_id: str, u: Profile = Depends(current_user), db: Session = Depends(get_db)):
+    item = db.get(Item, item_id)
+    if not item or item.owner_id != u.id: raise HTTPException(404)
+    rs = db.scalars(select(ItemRequest).where(ItemRequest.item_id == item_id).order_by(ItemRequest.created_at))
+    return [_view(db, r, item, u) for r in rs]
+
+@router.get("/requests")
+def my_requests(u: Profile = Depends(current_user), db: Session = Depends(get_db)):
+    rs = db.scalars(select(ItemRequest).join(Item, Item.id == ItemRequest.item_id).where(
+        (ItemRequest.requester_id == u.id) | (Item.owner_id == u.id)).order_by(ItemRequest.created_at.desc()))
+    return [_view(db, r, db.get(Item, r.item_id), u) for r in rs]
+
+@router.get("/requests/{rid}")
+def get_request(rid: str, u: Profile = Depends(current_user), db: Session = Depends(get_db)):
+    r, item = _req(db, rid, u); return _view(db, r, item, u)
+
+@router.post("/requests/{rid}/accept")
+def accept(rid: str, u: Profile = Depends(current_user), db: Session = Depends(get_db), _=Depends(rate_limit)):
+    r, item = _req(db, rid, u, lock=True)
+    if item.owner_id != u.id: raise HTTPException(403, "owner only")
+    if r.status != "pending": raise HTTPException(409, "request not pending")
+    if item.status != "available": raise HTTPException(409, "item already reserved")  # one reservation at a time
+    r.status, item.status = "accepted", "reserved"
+    notify(db, r.requester_id, "request.accepted", f"تم قبول طلبك: {item.title}", r.id)
+    for o in db.scalars(select(ItemRequest).where(ItemRequest.item_id == item.id, ItemRequest.id != r.id, ItemRequest.status == "pending")):
+        o.status = "rejected"; notify(db, o.requester_id, "request.rejected", f"تم اختيار شخص آخر: {item.title}", o.id)
+    audit(db, u.id, "request.accept", r.id); db.commit(); return _view(db, r, item, u)
+
+@router.post("/requests/{rid}/reject")
+def reject(rid: str, u: Profile = Depends(current_user), db: Session = Depends(get_db)):
+    r, item = _req(db, rid, u, lock=True)
+    if item.owner_id != u.id: raise HTTPException(403, "owner only")
+    if r.status != "pending": raise HTTPException(409, "request not pending")
+    r.status = "rejected"; notify(db, r.requester_id, "request.rejected", f"تم رفض طلبك: {item.title}", r.id)
+    db.commit(); return _view(db, r, item, u)
+
+@router.post("/requests/{rid}/cancel")
+def cancel(rid: str, body: CancelIn, u: Profile = Depends(current_user), db: Session = Depends(get_db)):
+    r, item = _req(db, rid, u, lock=True)
+    if r.status not in ("pending", "accepted"): raise HTTPException(409, "cannot cancel")
+    was = r.status
+    r.status, r.cancel_reason, r.cancelled_by = "cancelled", body.reason, u.id
+    if was == "accepted" and item.status == "reserved": item.status = "available"
+    other = r.requester_id if u.id == item.owner_id else item.owner_id
+    notify(db, other, "request.cancelled", f"تم الإلغاء: {item.title}", r.id)
+    audit(db, u.id, "request.cancel", r.id, reason=body.reason); db.commit(); return _view(db, r, item, u)
+
+@router.post("/requests/{rid}/handover/start")
+def start(rid: str, u: Profile = Depends(current_user), db: Session = Depends(get_db)):
+    """Each side consents to reveal identity. Real name and phone show only when both did."""
+    r, item = _req(db, rid, u, lock=True)
+    if r.status != "accepted": raise HTTPException(409, "request not accepted")
+    if u.id == item.owner_id: r.owner_start = True
+    else: r.requester_start = True
+    other = r.requester_id if u.id == item.owner_id else item.owner_id
+    notify(db, other, "handover.start", "الطرف الآخر وافق على بدء التسليم", r.id)
+    db.commit(); return _view(db, r, item, u)
+
+@router.post("/requests/{rid}/handover/confirm")
+def confirm(rid: str, u: Profile = Depends(current_user), db: Session = Depends(get_db)):
+    r, item = _req(db, rid, u, lock=True)
+    if r.status != "accepted" or not reveal_ok(r): raise HTTPException(409, "handover not started by both")
+    if u.id == item.owner_id: r.owner_done = True
+    else: r.requester_done = True
+    if r.owner_done and r.requester_done:
+        r.status, item.status = "completed", "completed"
+        notify(db, item.owner_id, "handover.done", f"تم التسليم: {item.title}", r.id)
+        notify(db, r.requester_id, "handover.done", f"تم التسليم: {item.title}", r.id)
+    db.commit(); return _view(db, r, item, u)
+
+# ---- chat (REST polling; WebSocket can be layered on later) ----
+@router.get("/requests/{rid}/messages")
+def messages(rid: str, after: str | None = None, u: Profile = Depends(current_user), db: Session = Depends(get_db)):
+    r, item = _req(db, rid, u)
+    st = select(Message).where(Message.request_id == rid).order_by(Message.created_at)
+    return [{"id": m.id, "mine": m.sender_id == u.id, "body": m.body, "created_at": m.created_at.isoformat()} for m in db.scalars(st)]
+
+@router.post("/requests/{rid}/messages", status_code=201)
+def send(rid: str, body: MessageIn, u: Profile = Depends(current_user), db: Session = Depends(get_db), _=Depends(rate_limit)):
+    r, item = _req(db, rid, u)
+    if r.status not in ("accepted", "completed"): raise HTTPException(409, "chat opens after acceptance")
+    m = Message(request_id=rid, sender_id=u.id, body=body.body); db.add(m)
+    other = r.requester_id if u.id == item.owner_id else item.owner_id
+    notify(db, other, "message.new", "رسالة جديدة", rid); db.commit()
+    return {"id": m.id}
