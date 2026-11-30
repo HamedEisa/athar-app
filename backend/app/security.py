@@ -6,14 +6,28 @@ from .config import get_settings
 from .db import get_db
 from .models import Profile, Role
 
+_jwks = {}
+
 def decode_token(token: str) -> dict:
+    """Supabase signs with an asymmetric key (ES256/RS256) on new projects: verify via the public JWKS,
+    no secret needed. Legacy projects use HS256 with SUPABASE_JWT_SECRET."""
     s = get_settings()
-    if not s.jwt_secret:
-        raise HTTPException(500, "server auth not configured")
     try:
-        return jwt.decode(token, s.jwt_secret, algorithms=["HS256"], audience="authenticated")
-    except jwt.PyJWTError:
-        raise HTTPException(401, "invalid token")
+        alg = jwt.get_unverified_header(token).get("alg")
+        if alg == "HS256":
+            if not s.jwt_secret:
+                raise HTTPException(500, "server auth not configured")
+            return jwt.decode(token, s.jwt_secret, algorithms=["HS256"], audience="authenticated")
+        if alg in ("ES256", "RS256") and s.supabase_url:
+            from jwt import PyJWKClient
+            c = _jwks.setdefault(s.supabase_url, PyJWKClient(s.supabase_url.rstrip("/") + "/auth/v1/.well-known/jwks.json", cache_keys=True))
+            key = c.get_signing_key_from_jwt(token).key
+            return jwt.decode(token, key, algorithms=[alg], audience="authenticated")
+    except HTTPException:
+        raise
+    except Exception:
+        pass
+    raise HTTPException(401, "invalid token")
 
 def token_claims(authorization: str = Header(default="")) -> dict:
     if not authorization.lower().startswith("bearer "):
