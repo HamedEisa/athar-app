@@ -15,8 +15,10 @@ class _L extends State<LoginScreen> {
       try { await Api.get('/me'); }
       on ApiError catch (e) {
         if (e.code == 403 && e.message.contains('profile required')) {
-          final vs = await Api.get('/villages');
-          await Api.post('/profile', {'full_name': email.text.trim().split('@').first, 'phone': '', 'area': '', 'village_id': vs.isNotEmpty ? vs[0]['id'] : null});
+          await Session.clear();
+          _msg('الحساب ناقص (الملف الشخصي مش اتعمل). اضغط إنشاء حساب جديد واكتب نفس الإيميل والباسورد وبياناتك');
+          if (mounted) setState(() => busy = false);
+          return;
         }
       }
     } on SessionError catch (e) { _msg(e.arabic); }
