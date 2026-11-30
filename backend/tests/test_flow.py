@@ -46,6 +46,11 @@ def test_full_flow():
     v = c.get(f"/api/requests/{rb['id']}", headers=B).json()
     assert v["other"]["full_name"] == "Ahmed Owner" and "email" not in v["other"] and "phone" not in v["other"]
     assert c.get(f"/api/requests/{rb['id']}", headers=C).status_code == 404                    # outsiders
+    c.post(f"/api/requests/{rb['id']}/phone/share", headers=A)
+    assert "phone" not in c.get(f"/api/requests/{rb['id']}", headers=B).json()["other"]       # one-sided consent
+    c.post(f"/api/requests/{rb['id']}/phone/share", headers=B)
+    assert c.get(f"/api/requests/{rb['id']}", headers=B).json()["other"]["phone"] == "+201000000001"
+    assert c.post(f"/api/requests/{rb['id']}/dispute", headers=B, json={"reason": "no show"}).status_code == 201
     c.post(f"/api/requests/{rb['id']}/handover/confirm", headers=A)
     assert c.post(f"/api/requests/{rb['id']}/handover/confirm", headers=B).json()["status"] == "completed"
     assert c.get(f"/api/items/{item['id']}").json()["status"] == "completed"
