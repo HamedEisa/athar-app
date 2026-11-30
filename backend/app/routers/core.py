@@ -1,6 +1,6 @@
 import secrets
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select, func
+from sqlalchemy import select, update, func
 from sqlalchemy.orm import Session
 from ..db import get_db
 from ..security import current_user, token_claims, rate_limit
@@ -90,6 +90,9 @@ def create_item(body: ItemIn, u: Profile = Depends(current_user), db: Session = 
 def browse(q: str | None = None, category_id: str | None = None, condition: str | None = None,
            village_id: str | None = None, area: str | None = None, limit: int = 30, offset: int = 0,
            db: Session = Depends(get_db)):
+    from datetime import datetime, timedelta, timezone
+    cutoff = datetime.now(timezone.utc) - timedelta(days=60)
+    db.execute(update(Item).where(Item.status == "available", Item.created_at < cutoff).values(status="expired")); db.commit()
     st = select(Item).where(Item.status == "available")
     if q: st = st.where(Item.title.ilike(f"%{q}%"))
     if category_id: st = st.where(Item.category_id == category_id)
@@ -119,6 +122,13 @@ def edit_item(item_id: str, body: ItemPatch, u: Profile = Depends(current_user),
         if not ph.startswith(f"{u.id}/"): raise HTTPException(422, "photo path not yours")
     for k, v in d.items(): setattr(i, k, v)
     db.commit(); return item_public(i, db)
+
+@router.post("/items/{item_id}/renew")
+def renew_item(item_id: str, u: Profile = Depends(current_user), db: Session = Depends(get_db)):
+    from datetime import datetime, timezone
+    i = db.get(Item, item_id)
+    if not i or i.owner_id != u.id or i.status != "expired": raise HTTPException(404)
+    i.status = "available"; i.created_at = datetime.now(timezone.utc); db.commit(); return item_public(i, db)
 
 @router.delete("/items/{item_id}")
 def delete_item(item_id: str, u: Profile = Depends(current_user), db: Session = Depends(get_db)):
