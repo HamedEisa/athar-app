@@ -59,7 +59,16 @@ class CancelIn(BaseModel):
 
 class MessageIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    body: str = Field(min_length=1, max_length=1000)
+    body: str = Field(default="", max_length=1000)
+    image_path: str | None = None
+
+class BlockIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    anon_code: str = Field(min_length=3, max_length=30)
+
+class DisputeIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=3, max_length=500)
 
 class ReportIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
