@@ -9,7 +9,7 @@ dependencies:
   flutter_localizations: {sdk: flutter}
   intl: any
   http: ^1.2.0
-  supabase_flutter: ^2.5.0
+  shared_preferences: ^2.2.0
   image_picker: ^1.0.7
   provider: ^6.1.2
 dev_dependencies:
