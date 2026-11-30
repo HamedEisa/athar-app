@@ -16,6 +16,7 @@ class ApiError implements Exception {
       case 409: return 'لا يمكن تنفيذ ذلك الآن (الحالة تغيّرت أو تم الطلب من قبل)';
       case 422: return 'البيانات غير صحيحة، راجعها وحاول تاني';
       case 429: return 'محاولات كتيرة، استنى شوية';
+      case 0: return 'السيرفر بيصحى من النوم (بياخد حوالي دقيقة). استنى شوية وحاول تاني';
       default: return 'حصلت مشكلة، حاول مرة أخرى';
     }
   }
@@ -31,8 +32,17 @@ class Api {
     if (r.statusCode >= 400) throw ApiError(r.statusCode, r.body);
     return jsonDecode(utf8.decode(r.bodyBytes));
   }
-  static Future get(String p) async => _res(await http.get(Uri.parse('$apiUrl$p'), headers: _h()).timeout(const Duration(seconds: 20)));
-  static Future post(String p, [Map? b]) async => _res(await http.post(Uri.parse('$apiUrl$p'), headers: _h(), body: jsonEncode(b ?? {})).timeout(const Duration(seconds: 20)));
+  // السيرفر المجاني بيصحى في حوالي دقيقة، فنستنى أكتر ونعيد المحاولة مرة
+  static const _wait = Duration(seconds: 75);
+  static Future<http.Response> _send(Future<http.Response> Function() f) async {
+    for (var i = 0; i < 2; i++) {
+      try { return await f().timeout(_wait); }
+      catch (e) { if (i == 1) throw ApiError(0, 'offline'); }
+    }
+    throw ApiError(0, 'offline');
+  }
+  static Future get(String p) async => _res(await _send(() => http.get(Uri.parse('$apiUrl$p'), headers: _h())));
+  static Future post(String p, [Map? b]) async => _res(await _send(() => http.post(Uri.parse('$apiUrl$p'), headers: _h(), body: jsonEncode(b ?? {}))));
   static Future patch(String p, Map b) async => _res(await http.patch(Uri.parse('$apiUrl$p'), headers: _h(), body: jsonEncode(b)));
   static Future delete(String p) async => _res(await http.delete(Uri.parse('$apiUrl$p'), headers: _h()));
 }
