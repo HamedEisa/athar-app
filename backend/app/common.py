@@ -1,5 +1,6 @@
 from sqlalchemy.orm import Session
-from .models import Notification, AuditLog, Profile, Item, ItemRequest
+from .models import Notification, AuditLog, Profile, Item, ItemRequest, Block
+from sqlalchemy import select
 
 def notify(db: Session, user_id: str, kind: str, text: str, ref_id: str | None = None):
     db.add(Notification(user_id=user_id, kind=kind, text=text, ref_id=ref_id))
@@ -19,4 +20,9 @@ def party_view(db: Session, r: ItemRequest, viewer: Profile) -> dict:
     out = {"anon_code": o.anon_code, "area": o.area, "revealed": False}
     if reveal_ok(r):
         out.update(revealed=True, full_name=o.full_name)  # phone and email stay private unless separately consented
+        if r.owner_phone_ok and r.requester_phone_ok:
+            out["phone"] = o.phone
     return out
+
+def is_blocked(db: Session, a: str, b: str) -> bool:
+    return db.scalar(select(Block).where(((Block.blocker_id == a) & (Block.blocked_id == b)) | ((Block.blocker_id == b) & (Block.blocked_id == a)))) is not None
