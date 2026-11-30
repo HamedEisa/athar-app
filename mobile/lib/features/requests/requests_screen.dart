@@ -18,7 +18,7 @@ class _Q extends State<RequestsScreen> {
   Widget _tile(BuildContext c, Map r) => Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     Text(r['item_title'], style: Theme.of(c).textTheme.titleMedium),
     Text('${r['role'] == 'owner' ? 'أنت المتبرع' : 'أنت الطالب'} • ${statuses[r['status']]}'),
-    Text(r['identity_revealed'] ? 'الطرف الآخر: ${r['other']['full_name']} - ${r['other']['phone']}' : 'الطرف الآخر: ${r['other']['anon_code']} (الهوية مخفية)'),
+    Text(r['identity_revealed'] ? 'الطرف الآخر: ${r['other']['full_name']}' : 'الطرف الآخر: ${r['other']['anon_code']} (الهوية مخفية)'),
     if (r['cancel_reason'] != null) Text('سبب الإلغاء: ${r['cancel_reason']}'),
     Wrap(spacing: 8, children: [
       if (r['role'] == 'owner' && r['status'] == 'pending') ...[
