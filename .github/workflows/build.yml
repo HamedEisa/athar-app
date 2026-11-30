@@ -1,0 +1,35 @@
+name: build-apk
+on:
+  workflow_dispatch:
+  push:
+    paths: ['athar.zip']
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract sources from athar.zip
+        run: |
+          unzip -oq athar.zip -d /tmp/x
+          cp -a /tmp/x/athar/. .
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || (git commit -m "Extract sources" && git push)
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Build APK
+        working-directory: mobile
+        run: |
+          flutter create . --platforms=android --org org.athar --project-name athar
+          flutter pub get
+          flutter analyze --no-fatal-infos --no-fatal-warnings || true
+          flutter build apk --release --dart-define=API_URL=${{ vars.API_URL }} --dart-define=SUPABASE_URL=${{ vars.SUPABASE_URL }} --dart-define=SUPABASE_ANON_KEY=${{ vars.SUPABASE_ANON_KEY }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: athar-apk
+          path: mobile/build/app/outputs/flutter-apk/app-release.apk
