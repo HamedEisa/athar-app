@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'session.dart';
 
 const apiUrl = String.fromEnvironment('API_URL');
 
@@ -24,8 +24,9 @@ class ApiError implements Exception {
 }
 
 class Api {
-  static Map<String, String> _h() {
-    final t = Supabase.instance.client.auth.currentSession?.accessToken;
+  static Future<Map<String, String>> _h() async {
+    await Session.ensureFresh();
+    final t = Session.token;
     return {'Content-Type': 'application/json', if (t != null) 'Authorization': 'Bearer $t'};
   }
   static dynamic _res(http.Response r) {
@@ -41,8 +42,15 @@ class Api {
     }
     throw ApiError(0, 'offline');
   }
-  static Future get(String p) async => _res(await _send(() => http.get(Uri.parse('$apiUrl$p'), headers: _h())));
-  static Future post(String p, [Map? b]) async => _res(await _send(() => http.post(Uri.parse('$apiUrl$p'), headers: _h(), body: jsonEncode(b ?? {}))));
-  static Future patch(String p, Map b) async => _res(await http.patch(Uri.parse('$apiUrl$p'), headers: _h(), body: jsonEncode(b)));
-  static Future delete(String p) async => _res(await http.delete(Uri.parse('$apiUrl$p'), headers: _h()));
+  static Future get(String p) async { final h = await _h(); return _res(await _send(() => http.get(Uri.parse('$apiUrl$p'), headers: h))); }
+  static Future post(String p, [Map? b]) async { final h = await _h(); return _res(await _send(() => http.post(Uri.parse('$apiUrl$p'), headers: h, body: jsonEncode(b ?? {})))); }
+  static Future patch(String p, Map b) async { final h = await _h(); return _res(await _send(() => http.patch(Uri.parse('$apiUrl$p'), headers: h, body: jsonEncode(b)))); }
+  static Future delete(String p) async { final h = await _h(); return _res(await _send(() => http.delete(Uri.parse('$apiUrl$p'), headers: h))); }
+  /// رفع صورة عن طريق السيرفر. بيرجع مسار الصورة
+  static Future<String> uploadImage(List<int> bytes, String contentType) async {
+    final h = await _h(); h['Content-Type'] = contentType;
+    final r = await _send(() => http.post(Uri.parse('$apiUrl/uploads'), headers: h, body: bytes));
+    return _res(r)['path'] as String;
+  }
+  static String photoUrl(String path) => '$apiUrl/photos/$path';
 }
