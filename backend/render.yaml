@@ -10,6 +10,8 @@ services:
     envVars:
       - key: SUPABASE_URL
         value: https://ykjysshhnzfpbeozlamy.supabase.co
+      - key: SUPABASE_ANON_KEY
+        value: sb_publishable_6lSKJDZ3K1-WUDNTY77BJw_uIexteL8
       - key: DB_HOST
         value: aws-0-eu-central-1.pooler.supabase.com
       - key: DB_USER
