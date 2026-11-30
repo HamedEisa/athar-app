@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/api.dart';
 import '../../core/strings.dart';
 
@@ -19,7 +18,7 @@ class ItemDetail extends StatelessWidget {
     appBar: AppBar(title: Text(item['title']), actions: [IconButton(icon: const Icon(Icons.flag), tooltip: 'إبلاغ', onPressed: () => _report(context))]),
     body: ListView(padding: const EdgeInsets.all(16), children: [
       if ((item['photos'] as List).isNotEmpty) SizedBox(height: 220, child: ListView(scrollDirection: Axis.horizontal, children: [
-        for (final p in item['photos']) Padding(padding: const EdgeInsets.all(4), child: Image.network(Supabase.instance.client.storage.from('item-photos').getPublicUrl(p), errorBuilder: (_, __, ___) => const Icon(Icons.broken_image)))])),
+        for (final p in item['photos']) Padding(padding: const EdgeInsets.all(4), child: Image.network(Api.photoUrl(p), errorBuilder: (_, __, ___) => const Icon(Icons.broken_image)))])),
       Text(freeLabel, style: Theme.of(context).textTheme.headlineSmall),
       const SizedBox(height: 8),
       Text('الحالة: ${conditions[item['condition']]}'), Text('المنطقة: ${item['area']}'),
