@@ -12,7 +12,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Extract sources from athar.zip
         run: |
-          unzip -oq "$(ls *athar.zip | sort -V | tail -1)" -d /tmp/x
+          Z=$(for f in *athar.zip; do echo "$(git log -1 --format=%ct -- "$f") $f"; done | sort -n | tail -1 | cut -d' ' -f2)
+          echo "using $Z"
+          unzip -oq "$Z" -d /tmp/x
           git rm -q --ignore-unmatch *athar.zip
           cp -a /tmp/x/athar/. .
           git config user.name "github-actions"
