@@ -16,6 +16,7 @@ class _M extends State<MyItems> {
     return RefreshIndicator(onRefresh: () async => _r(), child: ListView(children: [for (final it in items) Card(child: ListTile(title: Text('${it['title']}'), subtitle: Text('${statuses[it['status']] ?? it['status']}'),
       trailing: Wrap(children: [
         if (it['status'] == 'available') IconButton(icon: const Icon(Icons.edit), tooltip: 'تعديل', onPressed: () async { await Navigator.push(c, MaterialPageRoute(builder: (_) => ItemForm(existing: it as Map))); _r(); }),
+        if (it['status'] == 'expired') TextButton(onPressed: () async { try { await Api.post('/items/${it['id']}/renew'); } catch (_) {} _r(); }, child: const Text('تجديد')),
         if (it['status'] == 'available') IconButton(icon: const Icon(Icons.delete), tooltip: 'حذف', onPressed: () async { try { await Api.delete('/items/${it['id']}'); } catch (_) {} _r(); }),
       ])))]));
   });
