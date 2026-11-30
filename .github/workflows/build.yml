@@ -30,6 +30,9 @@ jobs:
         working-directory: mobile
         run: |
           flutter create . --platforms=android --org org.athar --project-name athar
+          M=android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.INTERNET' $M || sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' $M
+          grep -n 'permission' $M
           rm -f test/widget_test.dart
           flutter pub get
           flutter test
