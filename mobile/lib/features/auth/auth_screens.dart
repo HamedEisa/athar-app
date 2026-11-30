@@ -62,8 +62,8 @@ class _R extends State<RegisterScreen> {
       if (mounted) Navigator.pop(context);
     } on AuthException catch (e) {
       final m = e.message.toLowerCase();
-      _m(m.contains('invalid login') ? 'الإيميل ده مسجل قبل كده بباسورد تاني. جرّب تسجيل الدخول' : m.contains('rate') ? 'محاولات كتيرة، استنى شوية' : 'تعذر إنشاء الحساب، راجع الإيميل والباسورد');
-    } catch (e) { _m(e is ApiError ? e.arabic : 'تعذر الاتصال بالسيرفر، حاول تاني'); }
+      _m(m.contains('invalid login') ? 'الإيميل ده مسجل قبل كده بباسورد تاني. جرّب تسجيل الدخول' : m.contains('rate') ? 'محاولات كتيرة، استنى شوية' : 'تعذر إنشاء الحساب (${e.message})');
+    } catch (e) { _m(e is ApiError ? e.arabic : 'تعذر الاتصال بالسيرفر، حاول تاني (${e.runtimeType})'); }
     if (mounted) setState(() => busy = false);
   }
   void _m(String m) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
