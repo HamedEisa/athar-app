@@ -2,7 +2,7 @@ name: build-apk
 on:
   workflow_dispatch:
   push:
-    paths: ['athar.zip']
+    paths: ['*athar.zip']
 permissions:
   contents: write
 jobs:
@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Extract sources from athar.zip
         run: |
-          unzip -oq athar.zip -d /tmp/x
+          unzip -oq "$(ls *athar.zip | sort -V | tail -1)" -d /tmp/x
           cp -a /tmp/x/athar/. .
           git config user.name "github-actions"
           git config user.email "actions@users.noreply.github.com"
