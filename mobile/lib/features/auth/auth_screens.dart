@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/session.dart';
 import '../../core/api.dart';
 import '../../core/strings.dart';
 
@@ -10,7 +10,7 @@ class _L extends State<LoginScreen> {
   Future<void> go() async {
     setState(() => busy = true);
     try {
-      await Supabase.instance.client.auth.signInWithPassword(email: email.text.trim(), password: pass.text);
+      await Session.login(email.text.trim(), pass.text);
       // لو التسجيل وقف قبل إنشاء الملف الشخصي، نكمله هنا
       try { await Api.get('/me'); }
       on ApiError catch (e) {
@@ -19,9 +19,8 @@ class _L extends State<LoginScreen> {
           await Api.post('/profile', {'full_name': email.text.trim().split('@').first, 'phone': '', 'area': '', 'village_id': vs.isNotEmpty ? vs[0]['id'] : null});
         }
       }
-    }
-    on AuthException { _msg('الإيميل أو الباسورد غلط'); }
-    catch (_) { _msg('تأكد من الاتصال بالإنترنت، والسيرفر ممكن ياخد دقيقة يصحى'); }
+    } on SessionError catch (e) { _msg(e.arabic); }
+    catch (e) { _msg(e is ApiError ? e.arabic : 'تأكد من الاتصال بالإنترنت، والسيرفر ممكن ياخد دقيقة يصحى'); }
     if (mounted) setState(() => busy = false);
   }
   void _msg(String m) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
@@ -48,22 +47,22 @@ class _R extends State<RegisterScreen> {
     if (pass.text.length < 8 || name.text.trim().length < 2) { _m('اكتب الاسم وباسورد من 8 حروف على الأقل'); return; }
     setState(() => busy = true);
     try {
-      final auth = Supabase.instance.client.auth;
-      try { await auth.signUp(email: email.text.trim(), password: pass.text); }
-      on AuthException catch (e) {
+      var inside = false;
+      try { inside = await Session.signup(email.text.trim(), pass.text); }
+      on SessionError catch (e) {
         // الحساب اتعمل قبل كده (مثلاً المحاولة الأولى وقفت قبل ما تكتمل): ندخل بيه ونكمل
-        if (!e.message.toLowerCase().contains('already')) rethrow;
+        if (e.message.toLowerCase().contains('already')) { await Session.login(email.text.trim(), pass.text); inside = true; } else { rethrow; }
       }
-      if (auth.currentSession == null) { await auth.signInWithPassword(email: email.text.trim(), password: pass.text); }
-      final vs = await Api.get('/villages');
-      try {
-        await Api.post('/profile', {'full_name': name.text.trim(), 'phone': phone.text.trim(), 'area': area.text.trim(), 'village_id': vs.isNotEmpty ? vs[0]['id'] : null});
-      } on ApiError catch (e) { if (e.code != 409) rethrow; }
-      if (mounted) Navigator.pop(context);
-    } on AuthException catch (e) {
-      final m = e.message.toLowerCase();
-      _m(m.contains('invalid login') ? 'الإيميل ده مسجل قبل كده بباسورد تاني. جرّب تسجيل الدخول' : m.contains('rate') ? 'محاولات كتيرة، استنى شوية' : 'تعذر إنشاء الحساب (${e.message})');
-    } catch (e) { _m(e is ApiError ? e.arabic : 'تعذر الاتصال بالسيرفر، حاول تاني (${e.runtimeType})'); }
+      if (!inside) { _m('تم إرسال رسالة تأكيد على بريدك، أكّده ثم سجّل الدخول'); }
+      else {
+        final vs = await Api.get('/villages');
+        try {
+          await Api.post('/profile', {'full_name': name.text.trim(), 'phone': phone.text.trim(), 'area': area.text.trim(), 'village_id': vs.isNotEmpty ? vs[0]['id'] : null});
+        } on ApiError catch (e) { if (e.code != 409) rethrow; }
+        if (mounted) Navigator.pop(context);
+      }
+    } on SessionError catch (e) { _m(e.arabic); }
+    catch (e) { _m(e is ApiError ? e.arabic : 'تعذر الاتصال بالسيرفر، حاول تاني'); }
     if (mounted) setState(() => busy = false);
   }
   void _m(String m) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
