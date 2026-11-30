@@ -10,7 +10,7 @@ def uid(): return str(uuid.uuid4())
 class Role(str, enum.Enum):
     user = "user"; admin = "admin"
 class ItemStatus(str, enum.Enum):
-    available = "available"; reserved = "reserved"; completed = "completed"; removed = "removed"
+    available = "available"; reserved = "reserved"; completed = "completed"; removed = "removed"; expired = "expired"
 class ReqStatus(str, enum.Enum):
     pending = "pending"; accepted = "accepted"; rejected = "rejected"; cancelled = "cancelled"; completed = "completed"
 
@@ -82,6 +82,8 @@ class ItemRequest(Base):
     requester_start: Mapped[bool] = mapped_column(Boolean, default=False)
     owner_done: Mapped[bool] = mapped_column(Boolean, default=False)        # handover confirmed
     requester_done: Mapped[bool] = mapped_column(Boolean, default=False)
+    owner_phone_ok: Mapped[bool] = mapped_column(Boolean, default=False)      # separate consent to share phone
+    requester_phone_ok: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     __table_args__ = (UniqueConstraint("item_id", "requester_id", name="uq_request_once"),)
 
@@ -90,8 +92,16 @@ class Message(Base):
     id: Mapped[str] = mapped_column(String, primary_key=True, default=uid)
     request_id: Mapped[str] = mapped_column(ForeignKey("item_requests.id"), index=True)
     sender_id: Mapped[str] = mapped_column(ForeignKey("profiles.id"))
-    body: Mapped[str] = mapped_column(String(1000))
+    body: Mapped[str] = mapped_column(String(1000), default="")
+    image_path: Mapped[str | None] = mapped_column(String, nullable=True)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)
+
+class Block(Base):
+    __tablename__ = "blocks"
+    blocker_id: Mapped[str] = mapped_column(ForeignKey("profiles.id"), primary_key=True)
+    blocked_id: Mapped[str] = mapped_column(ForeignKey("profiles.id"), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 class Notification(Base):
     __tablename__ = "notifications"
