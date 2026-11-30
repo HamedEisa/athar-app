@@ -13,6 +13,7 @@ jobs:
       - name: Extract sources from athar.zip
         run: |
           unzip -oq "$(ls *athar.zip | sort -V | tail -1)" -d /tmp/x
+          git rm -q --ignore-unmatch *athar.zip
           cp -a /tmp/x/athar/. .
           git config user.name "github-actions"
           git config user.email "actions@users.noreply.github.com"
@@ -26,7 +27,9 @@ jobs:
         working-directory: mobile
         run: |
           flutter create . --platforms=android --org org.athar --project-name athar
+          rm -f test/widget_test.dart
           flutter pub get
+          flutter test
           flutter analyze --no-fatal-infos --no-fatal-warnings || true
           flutter build apk --release --dart-define=API_URL=${{ vars.API_URL }} --dart-define=SUPABASE_URL=${{ vars.SUPABASE_URL }} --dart-define=SUPABASE_ANON_KEY=${{ vars.SUPABASE_ANON_KEY }}
       - uses: actions/upload-artifact@v4
