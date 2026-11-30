@@ -58,3 +58,22 @@ def disputes(db: Session = Depends(get_db), a: Profile = Depends(admin_user)):
 def audit_log(limit: int = 100, db: Session = Depends(get_db), a: Profile = Depends(admin_user)):
     return [{"actor": l.actor_id, "action": l.action, "target": l.target, "detail": l.detail, "at": l.created_at.isoformat()}
             for l in db.scalars(select(AuditLog).order_by(AuditLog.created_at.desc()).limit(min(limit, 500)))]
+
+@router.get("/users")
+def users(db: Session = Depends(get_db), a: Profile = Depends(admin_user)):
+    return [{"id": p.id, "anon_code": p.anon_code, "name": p.full_name, "role": p.role.value if hasattr(p.role, "value") else str(p.role), "suspended": p.suspended}
+            for p in db.scalars(select(Profile).order_by(Profile.created_at.desc()).limit(200))]
+
+@router.get("/villages")
+def list_villages(db: Session = Depends(get_db), a: Profile = Depends(admin_user)):
+    return [{"id": v.id, "name_ar": v.name_ar, "name_en": v.name_en} for v in db.scalars(select(Village))]
+
+@router.post("/categories/{cid}/toggle")
+def toggle_category(cid: str, db: Session = Depends(get_db), a: Profile = Depends(admin_user)):
+    c = db.get(Category, cid)
+    if not c: raise HTTPException(404)
+    c.active = not c.active; audit(db, a.id, "category.toggle", cid, active=c.active); db.commit(); return {"active": c.active}
+
+@router.get("/categories")
+def list_categories(db: Session = Depends(get_db), a: Profile = Depends(admin_user)):
+    return [{"id": c.id, "name_ar": c.name_ar, "active": c.active} for c in db.scalars(select(Category))]
