@@ -27,7 +27,7 @@ class _P extends State<ProfileScreen> {
       if (me['created_at'] != null) Center(child: Text('عضو منذ ${'${me['created_at']}'.split('T').first}')),
       const Divider(),
       if (me['role'] == 'admin') ListTile(leading: const Icon(Icons.admin_panel_settings), title: const Text('لوحة الإدارة'), trailing: const Icon(Icons.chevron_left),
-        onTap: () => Navigator.push(c, MaterialPageRoute(builder: (_) => Scaffold(appBar: AppBar(title: const Text('لوحة الإدارة')), body: const AdminScreen())))),
+        onTap: () => Navigator.push(c, MaterialPageRoute(builder: (_) => const AdminScreen()))),
       ListTile(leading: const Icon(Icons.privacy_tip_outlined), title: const Text('الخصوصية وشروط الاستخدام'), trailing: const Icon(Icons.chevron_left),
         onTap: () => Navigator.push(c, MaterialPageRoute(builder: (_) => const LegalScreen()))),
       ListTile(leading: const Icon(Icons.logout), title: const Text('تسجيل الخروج'), onTap: () => Session.clear()),
