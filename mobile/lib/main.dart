@@ -4,6 +4,7 @@ import 'core/session.dart';
 import 'core/strings.dart';
 import 'features/auth/auth_screens.dart';
 import 'features/items/home_screen.dart';
+import 'features/onboarding/onboarding.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,8 +22,8 @@ class AtharApp extends StatelessWidget {
     supportedLocales: const [Locale('ar', 'EG')],
     localizationsDelegates: const [GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate],
     theme: ThemeData(useMaterial3: true, colorSchemeSeed: const Color(0xFF2E7D5B)),
-    home: ValueListenableBuilder<bool>(
+    home: Intro(child: ValueListenableBuilder<bool>(
       valueListenable: Session.signedIn,
-      builder: (c, on, _) => on ? const HomeScreen() : const LoginScreen()),
+      builder: (c, on, _) => on ? const HomeScreen() : const LoginScreen())),
   );
 }
