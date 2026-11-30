@@ -4,7 +4,7 @@ from sqlalchemy import select
 from .config import get_settings
 from .db import Base, engine, SessionLocal
 from .models import Category, Village, CATEGORIES_SEED
-from .routers import core, requests, admin
+from .routers import core, requests, admin, gateway
 
 CAT_AR = {"clothes": "ملابس", "furniture": "أثاث", "books": "كتب", "toys": "ألعاب", "kitchen": "أدوات مطبخ",
           "electronics": "إلكترونيات", "school": "مستلزمات مدرسية", "other": "أخرى"}
@@ -23,7 +23,7 @@ def create_app() -> FastAPI:
         app.add_middleware(CORSMiddleware, allow_origins=s.cors_origins.split(","), allow_methods=["*"], allow_headers=["*"])
     Base.metadata.create_all(engine)  # in production Supabase migrations own the schema
     with SessionLocal() as db: seed(db)
-    for r in (core.router, requests.router, admin.router): app.include_router(r, prefix="/api")
+    for r in (core.router, requests.router, admin.router, gateway.router): app.include_router(r, prefix="/api")
     return app
 
 app = create_app()
