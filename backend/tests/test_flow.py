@@ -76,3 +76,10 @@ def test_suspend_and_delete():
 def test_upload_rules():
     assert c.post("/api/uploads/check", headers=A, json={"content_type": "application/pdf", "size": 100}).status_code == 422
     assert c.post("/api/uploads/check", headers=A, json={"content_type": "image/png", "size": 100}).status_code == 200
+
+def test_gateway_rules():
+    assert c.post("/api/auth/login", json={"email": "a@x.com", "password": "short"}).status_code == 422   # min length
+    assert c.get("/api/photos/../../etc/passwd").status_code in (404, 422)
+    assert c.get("/api/photos/not-valid").status_code == 404
+    assert c.post("/api/uploads", headers={**A, "Content-Type": "text/html"}, content=b"x").status_code == 422
+    assert c.post("/api/uploads", content=b"x", headers={"Content-Type": "image/png"}).status_code in (401, 403)  # needs login
