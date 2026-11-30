@@ -18,5 +18,5 @@ def party_view(db: Session, r: ItemRequest, viewer: Profile) -> dict:
     o = db.get(Profile, other_id)
     out = {"anon_code": o.anon_code, "area": o.area, "revealed": False}
     if reveal_ok(r):
-        out.update(revealed=True, full_name=o.full_name, phone=o.phone)  # email stays private
+        out.update(revealed=True, full_name=o.full_name)  # phone and email stay private unless separately consented
     return out
