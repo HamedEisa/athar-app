@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/api.dart';
 import '../../core/strings.dart';
 
@@ -17,15 +16,12 @@ class _F extends State<ItemForm> {
   Future<void> save() async {
     setState(() => busy = true);
     try {
-      final uid = Supabase.instance.client.auth.currentUser!.id;
       final paths = <String>[];
       for (final f in picked) {
         final ext = f.path.toLowerCase().endsWith('.png') ? 'png' : 'jpg';
         final ct = ext == 'png' ? 'image/png' : 'image/jpeg';
         final bytes = await File(f.path).readAsBytes();
-        await Api.post('/uploads/check', {'content_type': ct, 'size': bytes.length});
-        final path = '$uid/${DateTime.now().microsecondsSinceEpoch}.$ext';
-        await Supabase.instance.client.storage.from('item-photos').uploadBinary(path, bytes, fileOptions: FileOptions(contentType: ct));
+        final path = await Api.uploadImage(bytes, ct);
         paths.add(path);
       }
       final ex = (widget as ItemForm).existing;
