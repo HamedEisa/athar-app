@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/session.dart';
+import '../legal/legal_screen.dart';
 import '../../core/api.dart';
 import '../../core/strings.dart';
 
@@ -77,7 +78,8 @@ class _R extends State<RegisterScreen> {
     TextField(controller: pass, obscureText: true, decoration: const InputDecoration(labelText: 'كلمة المرور (8 حروف على الأقل)')),
     const SizedBox(height: 8),
     const Text('اسمك ورقمك لا يظهران لأي شخص قبل أن توافق أنت والطرف الآخر على بدء التسليم.'),
-    const SizedBox(height: 16),
+    TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LegalScreen())), child: const Text('الخصوصية وشروط الاستخدام')),
+    const SizedBox(height: 8),
     FilledButton(onPressed: busy ? null : go, child: const Text('إنشاء الحساب')),
   ]));
 }
