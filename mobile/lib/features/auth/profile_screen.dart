@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/session.dart';
 import '../../core/api.dart';
 import '../items/item_form.dart';
 
@@ -25,7 +25,7 @@ class _P extends State<ProfileScreen> {
       TextButton(onPressed: () async {
         final ok = await showDialog<bool>(context: c, builder: (_) => AlertDialog(title: const Text('حذف الحساب'), content: const Text('هتتمسح بياناتك الشخصية وإعلاناتك المتاحة. مش هينفع نرجعها.'),
           actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('رجوع')), FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('حذف نهائي'))]));
-        if (ok == true) { await Api.delete('/me'); await Supabase.instance.client.auth.signOut(); }
+        if (ok == true) { await Api.delete('/me'); await Session.clear(); }
       }, child: const Text('حذف حسابي', style: TextStyle(color: Colors.red))),
     ]);
   });
