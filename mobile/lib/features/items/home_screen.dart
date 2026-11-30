@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/session.dart';
 import '../../core/api.dart';
 import '../../core/strings.dart';
 import '../requests/requests_screen.dart';
@@ -20,7 +20,7 @@ class _H extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final pages = [const Browse(), const RequestsScreen(), const NotificationsScreen(), const ProfileScreen(), if (isAdmin) const AdminScreen()];
     return Scaffold(
-      appBar: AppBar(title: const Text(appName), actions: [IconButton(icon: const Icon(Icons.logout), tooltip: 'خروج', onPressed: () => Supabase.instance.client.auth.signOut())]),
+      appBar: AppBar(title: const Text(appName), actions: [IconButton(icon: const Icon(Icons.logout), tooltip: 'خروج', onPressed: () => Session.clear())]),
       body: pages[tab.clamp(0, pages.length - 1)],
       floatingActionButton: tab == 0 ? FloatingActionButton.extended(
         onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ItemForm())),
